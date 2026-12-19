@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CORVID // Live Crow Transformation</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script type="importmap">
+    { "imports": { "three": "{{ url_for('static', filename='vendor/three.module.js') }}" } }
+  </script>
+</head>
+<body>
+  <div class="grain"></div>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 36c10-2 14-10 22-16 6-4 14-4 20 0l10 6-10 2 4 8-12-2c-2 8-10 14-20 14-6 0-12-4-14-12z" fill="currentColor"/></svg>
+      <div><b>CORVID</b><small>LIVE CROW TRANSFORMATION</small></div>
+    </div>
+    <div class="live"><i></i> BROWSER CAMERA · MEDIAPIPE · WEBGL</div>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="stage-head"><span>01 / VISUAL FEED</span><span id="roStage">LIVE</span></div>
+      <div class="viewport">
+        <div class="stage-inner" id="stageInner">
+          <video id="camera" autoplay playsinline muted></video>
+          <canvas id="scene2d" width="1280" height="720"></canvas>
+          <canvas id="sceneGL" width="1280" height="720"></canvas>
+          <div class="scanline"></div>
+        </div>
+        <div class="placeholder" id="placeholder">
+          <div class="eye"></div>
+          <b>AWAITING VISUAL INPUT</b>
+          <span>Press START CAMERA and allow webcam access.</span>
+        </div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        <div class="corner tl"></div><div class="corner tr"></div>
+        <div class="corner bl"></div><div class="corner br"></div>
+      </div>
+
+      <div class="progress"><span>TRANSFORMATION</span><div class="track"><div class="bar" id="progressBar"></div></div><b id="roPct">0%</b></div>
+
+      <div class="controls">
+        <button class="primary" id="startBtn">START CAMERA</button>
+        <button id="awakenBtn" disabled>ACTIVATE RED-EYE MODE</button>
+        <button id="summonBtn" disabled>SUMMON CROWS</button>
+        <button id="transformBtn" disabled>TRANSFORM</button>
+        <button id="reformBtn" disabled>REFORM BODY</button>
+        <button id="sealBtn">HAND SEAL: ON</button>
+        <button id="roomBtn" disabled>CAPTURE EMPTY ROOM</button>
+        <button class="subtle" id="resetBtn" disabled>RESET</button>
+        <button class="subtle" id="stopBtn" disabled>STOP CAMERA</button>
+      </div>
+
+      <div class="readout">
+        <span>CAMERA <b id="roCamera">OFFLINE</b></span>
+        <span>BODY <b id="roBody">—</b></span>
+        <span>SEGMENTATION <b id="roSeg">WAITING</b></span>
+        <span>GESTURE <b id="roGesture">—</b></span>
+        <span>FPS <b id="roFps">0</b></span>
+        <span>GPU <b id="roGpu">—</b></span>
+        <span>QUALITY <b id="roQuality">HIGH</b></span>
+      </div>
+    </section>
+
+    <section class="bottom">
+      <div><small>SEQUENCE</small><b>RED-EYE → SUMMON → DISSOLVE → SWARM → REFORM</b></div>
+      <div><small>TIP</small><b>Hold a two-finger seal (index + middle up, others curled) to transform; seal again to return. For the cleanest dissolve press CAPTURE EMPTY ROOM and step out of frame.</b></div>
+      <p>Best results: even front lighting, upper body in frame, plain background. Segmentation runs on the server; effects render in your browser.</p>
+    </section>
+  </main>
+
+  <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
