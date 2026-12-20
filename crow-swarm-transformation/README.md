@@ -25,6 +25,12 @@ An original effect. Not affiliated with any film, anime or game.
   video (toggle: ANIME LOOK). All 2D effects live in `static/js/anime.js`.
 - Not possible in a browser: the virtual camera from the original desktop app (needs `pyvirtualcam` in a local Python app).
 
+## Default look (v3.2)
+
+By default the room keeps its natural colours: red glows only from the four corners and the only effect on you is the
+Sharingan in your eyes. The extra anime effects (posterize filter, ink outline, speed lines, kanji title, black moon,
+letterbox bars, eye glow) are off until you press **ANIME LOOK: OFF** to turn them on.
+
 ## How it works
 
 ```

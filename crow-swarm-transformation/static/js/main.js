@@ -77,7 +77,7 @@ let gestureText = "—";
 let autoReform = false;
 let swarmClock = 0;
 let roomState = "auto"; // auto | counting | locked
-let animeOn = true;
+let animeOn = false;
 let animeApplied = false;
 
 const tier = () => TIERS[tierIndex];
@@ -483,6 +483,7 @@ function frame(now) {
   lastTime = now;
 
   tr.update(dt);
+  comp.animeFx = animeOn;
   const wantAnime = animeOn && tr.awaken > 0.25;
   if (wantAnime !== animeApplied) {
     animeApplied = wantAnime;

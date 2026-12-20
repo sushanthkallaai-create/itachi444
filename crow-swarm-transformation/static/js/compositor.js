@@ -92,6 +92,7 @@ export class Compositor {
     this.layer = makeCanvas(this.W, this.H);
     this.lctx = this.layer.getContext("2d");
     this.inkCv = makeCanvas(this.W, this.H); // scratch for the ink contour
+    this.animeFx = false; // extra anime effects (set from the UI)
     this.titleT = -1; // seconds since the kanji title card started (-1 = idle)
     this._prevStage = "LIVE";
     this.supportsFilter = "filter" in this.ctx;
@@ -464,57 +465,38 @@ export class Compositor {
   _grade(dt, tr) {
     const { ctx, W, H } = this;
     const aw = tr.awaken;
+    const fxOn = !!this.animeFx; // extra anime effects, off by default
     if (aw <= 0.003 && tr.flash <= 0.003) {
       this._eyesVisible = 0;
       return;
     }
 
-    // Bright, saturated red wash (detail stays visible, like the anime frame).
-    ctx.globalCompositeOperation = "multiply";
-    const m = 1 - aw;
-    ctx.fillStyle = `rgb(255,${Math.round(255 * m + 70 * aw)},${Math.round(255 * m + 55 * aw)})`;
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = `rgba(150,8,0,${0.14 * aw})`;
-    ctx.fillRect(0, 0, W, H);
+    // The room keeps its natural colours. Red glows only from the four corners.
+    const R = Math.min(W, H) * 0.62;
     ctx.globalCompositeOperation = "source-over";
-
-    // Tsukuyomi-style black moon grows in as the body dissolves.
-    drawBlackMoon(ctx, W, H, aw * smooth(0.15, 0.8, tr.dissolve), this.time);
-
-    // Aura around the body.
-    if (this.hasMask && this.bodyDetected) {
-      const pulse = 0.65 + 0.35 * Math.sin(this.time * 3.1);
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = clamp(aw * 0.5 * pulse * (1 - smooth(0.2, 0.9, tr.dissolve)), 0, 1);
-      ctx.shadowColor = "rgba(255,30,20,1)";
-      ctx.shadowBlur = Math.max(18, W * 0.03);
-      ctx.shadowOffsetX = W * 2;
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(this.silCv, -W * 2, 0, W, H);
-      ctx.restore();
+    for (const [px, py] of [[0, 0], [W, 0], [0, H], [W, H]]) {
+      const g = ctx.createRadialGradient(px, py, 0, px, py, R);
+      g.addColorStop(0, `rgba(235,0,0,${0.9 * aw})`);
+      g.addColorStop(0.45, `rgba(215,0,0,${0.38 * aw})`);
+      g.addColorStop(1, "rgba(200,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(px === 0 ? 0 : W - R, py === 0 ? 0 : H - R, R, R);
     }
 
-    // Black ink contour around the person (cel-shaded look).
+    this._drawEyes(aw, tr);
+
+    if (!fxOn) return;
+
+    // ---- optional anime extras (ANIME LOOK button) ----
+    drawBlackMoon(ctx, W, H, aw * smooth(0.15, 0.8, tr.dissolve), this.time);
+
     if (this.hasMask && this.bodyDetected) {
       drawInkContour(ctx, this.inkCv, this.silCv, W, H, Math.max(2, W * 0.0035), aw * (1 - smooth(0.4, 0.85, tr.dissolve)) * 0.95);
     }
 
-    this._embers(dt, aw);
-    this._drawEyes(aw, tr);
-
-    // Vignette.
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
-    g.addColorStop(0, "rgba(40,0,0,0)");
-    g.addColorStop(1, `rgba(40,0,0,${0.45 * aw})`);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-
     if (tr.flash > 0.003) {
       ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = `rgba(255,40,25,${0.55 * tr.flash})`;
+      ctx.fillStyle = `rgba(255,40,25,${0.4 * tr.flash})`;
       ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = "source-over";
     }
@@ -594,6 +576,7 @@ export class Compositor {
       }
       e.x = lerp(e.x, tgt.x, 0.35);
       e.y = lerp(e.y, tgt.y, 0.35);
+      if (!this.animeFx) continue; // plain mode: Sharingan only, no glow
 
       const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, radius * 3.2);
       g.addColorStop(0, `rgba(255,235,210,${0.95 * vis * flicker})`);
@@ -604,14 +587,6 @@ export class Compositor {
       ctx.beginPath();
       ctx.arc(e.x, e.y, radius * 3.2, 0, 6.2832);
       ctx.fill();
-
-      // Light streak.
-      const sg = ctx.createLinearGradient(e.x - radius * 5, e.y, e.x + radius * 5, e.y);
-      sg.addColorStop(0, "rgba(255,40,30,0)");
-      sg.addColorStop(0.5, `rgba(255,70,50,${0.55 * vis * flicker})`);
-      sg.addColorStop(1, "rgba(255,40,30,0)");
-      ctx.fillStyle = sg;
-      ctx.fillRect(e.x - radius * 5, e.y - radius * 0.12, radius * 10, radius * 0.24);
     }
     this._eyesInit = true;
     ctx.restore();
