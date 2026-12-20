@@ -1,6 +1,8 @@
 // 2D compositing layer: live video, background plate, per-pixel dissolve,
 // red-eye glow, aura, embers and grading. All coordinates handed to the
 // outside world are in view pixels (canvas pixels, y down, already mirrored).
+import { drawBlackMoon, drawInkContour, drawLetterbox, drawSharingan, drawSpeedLines, drawTitleCard } from "./anime.js";
+
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -89,6 +91,9 @@ export class Compositor {
     this.time = 0;
     this.layer = makeCanvas(this.W, this.H);
     this.lctx = this.layer.getContext("2d");
+    this.inkCv = makeCanvas(this.W, this.H); // scratch for the ink contour
+    this.titleT = -1; // seconds since the kanji title card started (-1 = idle)
+    this._prevStage = "LIVE";
     this.supportsFilter = "filter" in this.ctx;
   }
 
@@ -112,6 +117,8 @@ export class Compositor {
     this.canvas.height = H;
     this.layer.width = W;
     this.layer.height = H;
+    this.inkCv.width = W;
+    this.inkCv.height = H;
     this._remVersion = -1;
   }
 
@@ -416,6 +423,15 @@ export class Compositor {
       ctx.fillRect(0, 0, W, H);
     }
 
+    if (tr.stage !== this._prevStage) {
+      if (tr.stage === "TRANSFORM") this.titleT = 0;
+      this._prevStage = tr.stage;
+    }
+    if (this.titleT >= 0) {
+      this.titleT += dt;
+      if (this.titleT > 2.7) this.titleT = -1;
+    }
+
     const t = tr.threshold;
     if (t > 0.001 && this.hasMask) this._drawDissolved(t);
 
@@ -459,22 +475,30 @@ export class Compositor {
     ctx.fillStyle = `rgb(255,${Math.round(255 * m + 70 * aw)},${Math.round(255 * m + 55 * aw)})`;
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = `rgba(150,8,0,${0.30 * aw})`;
+    ctx.fillStyle = `rgba(150,8,0,${0.14 * aw})`;
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = "source-over";
+
+    // Tsukuyomi-style black moon grows in as the body dissolves.
+    drawBlackMoon(ctx, W, H, aw * smooth(0.15, 0.8, tr.dissolve), this.time);
 
     // Aura around the body.
     if (this.hasMask && this.bodyDetected) {
       const pulse = 0.65 + 0.35 * Math.sin(this.time * 3.1);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = clamp(aw * 0.85 * pulse * (1 - 0.7 * tr.dissolve), 0, 1);
+      ctx.globalAlpha = clamp(aw * 0.5 * pulse * (1 - smooth(0.2, 0.9, tr.dissolve)), 0, 1);
       ctx.shadowColor = "rgba(255,30,20,1)";
       ctx.shadowBlur = Math.max(18, W * 0.03);
       ctx.shadowOffsetX = W * 2;
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(this.silCv, -W * 2, 0, W, H);
       ctx.restore();
+    }
+
+    // Black ink contour around the person (cel-shaded look).
+    if (this.hasMask && this.bodyDetected) {
+      drawInkContour(ctx, this.inkCv, this.silCv, W, H, Math.max(2, W * 0.0035), aw * (1 - smooth(0.4, 0.85, tr.dissolve)) * 0.95);
     }
 
     this._embers(dt, aw);
@@ -494,6 +518,21 @@ export class Compositor {
       ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = "source-over";
     }
+
+    // Manga speed lines on the burst and when the transformation starts.
+    const kick = this.titleT >= 0 && this.titleT < 0.6 ? 1 - this.titleT / 0.6 : 0;
+    drawSpeedLines(ctx, W, H, this.bbox.cx, this.bbox.cy, Math.max(tr.flash, kick), this.time);
+
+    // Brief partial colour inversion right at the burst (impact frame).
+    if (tr.flash > 0.85) {
+      ctx.globalCompositeOperation = "difference";
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "source-over";
+    }
+
+    drawLetterbox(ctx, W, H, smooth(0, 0.25, tr.dissolve));
+    drawTitleCard(ctx, W, H, this.titleT);
   }
 
   _embers(dt, aw) {
@@ -576,5 +615,10 @@ export class Compositor {
     }
     this._eyesInit = true;
     ctx.restore();
+
+    const ir = clamp(sep * 0.19, 8, this.W * 0.04);
+    for (let k = 0; k < 2; k++) {
+      drawSharingan(ctx, this.eyes[k].x, this.eyes[k].y, ir, this.time * 2.6 + k * 0.8, vis * 0.95);
+    }
   }
 }

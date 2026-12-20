@@ -32,6 +32,7 @@ const el = {
     reset: $("resetBtn"),
     stop: $("stopBtn"),
     seal: $("sealBtn"),
+    anime: $("animeBtn"),
     room: $("roomBtn"),
   },
   ro: {
@@ -68,12 +69,16 @@ let toastTimer = 0;
 
 // Hand-seal trigger + manual empty-room capture state.
 let sealEnabled = true;
-let sealStreak = 0;
+let sealWindow = []; // last few results: true = seal seen
+let sealArmed = true; // must release the seal before it can fire again
+let sealOffCount = 0;
 let sealCooldownUntil = 0;
 let gestureText = "—";
 let autoReform = false;
 let swarmClock = 0;
 let roomState = "auto"; // auto | counting | locked
+let animeOn = true;
+let animeApplied = false;
 
 const tier = () => TIERS[tierIndex];
 
@@ -180,6 +185,7 @@ function updateButtons() {
   el.btn.room.textContent =
     roomState === "locked" ? "ROOM CAPTURED · CLEAR" : roomState === "counting" ? "CAPTURING…" : "CAPTURE EMPTY ROOM";
   el.btn.seal.textContent = `HAND SEAL: ${sealEnabled ? "ON" : "OFF"}`;
+  el.btn.anime.textContent = `ANIME LOOK: ${animeOn ? "ON" : "OFF"}`;
   el.btn.awaken.textContent = tr.awakenTarget > 0.5 && tr.stage === Stage.AWAKEN ? "DEACTIVATE RED-EYE" : "ACTIVATE RED-EYE MODE";
 }
 
@@ -225,29 +231,43 @@ function onSeal() {
       swarmClock = 0;
       toast("Seal detected: transforming.", 2500);
     }
-  } else if (tr.can("reform")) {
-    tr.reform();
-    toast("Seal detected: crows returning.", 2500);
+  } else if (st === Stage.SWARM && swarmClock >= 1.5) {
+    // Only bring the crows back once they have actually been released for a moment.
+    if (tr.reform()) {
+      autoReform = false;
+      toast("Seal detected: crows returning.", 2500);
+    }
   }
   updateButtons();
 }
 
 function handleSeal(m) {
+  if (m.handsOk === false) {
+    gestureText = "NO HAND MODEL";
+    return;
+  }
   if (!sealEnabled) {
     gestureText = "OFF";
     return;
   }
-  if (m.seal) {
-    gestureText = "SEAL";
-    sealStreak++;
-  } else {
-    gestureText = m.hands ? "HAND" : "—";
-    sealStreak = 0;
-  }
+  const seen = !!m.seal;
+  sealWindow.push(seen);
+  if (sealWindow.length > 7) sealWindow.shift();
+  if (seen) sealOffCount = 0;
+  else if (++sealOffCount >= 3) sealArmed = true; // hand released: re-arm
+
+  if (seen) gestureText = "SEAL";
+  else if (m.hands) gestureText = `HAND ${m.fingers || ""}`;
+  else gestureText = "NO HAND";
+
+  // Fire when the seal shows up in at least 3 of the last 7 results (tolerates flicker)
+  // and the current result is a seal too.
+  const hits = sealWindow.filter(Boolean).length;
   const now = performance.now();
-  if (sealStreak >= 3 && now > sealCooldownUntil) {
-    sealStreak = 0;
-    sealCooldownUntil = now + 3500;
+  if (seen && sealArmed && hits >= 3 && now > sealCooldownUntil) {
+    sealArmed = false;
+    sealWindow = [];
+    sealCooldownUntil = now + 2500;
     onSeal();
   }
 }
@@ -269,7 +289,7 @@ function startMaskClient() {
       if (failures === 2) toast(`Segmentation backend problem: ${err.message}`, 8000);
     }
   );
-  maskClient.captureWidth = 384;
+  maskClient.captureWidth = 480;
   maskClient.start(() => ({ pose: tr.awakenTarget > 0, hands: sealEnabled, interval: tier().maskMs }));
 }
 
@@ -281,7 +301,8 @@ function stopCamera() {
   comp.unlockRoom();
   roomState = "auto";
   gestureText = "—";
-  sealStreak = 0;
+  sealWindow = [];
+  sealArmed = true;
   doReset(false);
   const c = el.scene2d.getContext("2d");
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -334,9 +355,14 @@ el.btn.reform.addEventListener("click", () => {
   updateButtons();
 });
 
+el.btn.anime.addEventListener("click", () => {
+  animeOn = !animeOn;
+  updateButtons();
+});
 el.btn.seal.addEventListener("click", () => {
   sealEnabled = !sealEnabled;
-  sealStreak = 0;
+  sealWindow = [];
+  sealArmed = true;
   updateButtons();
 });
 el.btn.room.addEventListener("click", () => {
@@ -457,6 +483,11 @@ function frame(now) {
   lastTime = now;
 
   tr.update(dt);
+  const wantAnime = animeOn && tr.awaken > 0.25;
+  if (wantAnime !== animeApplied) {
+    animeApplied = wantAnime;
+    el.scene2d.classList.toggle("anime", wantAnime);
+  }
   if (autoReform) {
     if (tr.stage === Stage.SWARM) {
       swarmClock += dt;
@@ -527,7 +558,7 @@ function frame(now) {
     el.ro.fps.className = fps >= 28 ? "ok" : fps >= 18 ? "" : "warn";
     el.ro.seg.textContent = segText;
     el.ro.gesture.textContent = gestureText;
-    el.ro.gesture.className = gestureText === "SEAL" ? "ok" : "";
+    el.ro.gesture.className = gestureText === "SEAL" ? "ok" : gestureText.startsWith("NO HAND MODEL") ? "warn" : "";
     el.ro.stage.textContent = tr.stage;
   }
 }

@@ -161,10 +161,17 @@ void main() {
     float edge = 1.0 - 0.38 * fingers * (0.5 + 0.5 * sin(vWing * 46.0)) - 0.12 * smoothstep(0.75, 1.0, vWing);
     if (vUv.y > edge) discard;
   }
-  // Flat anime-style silhouette: near-black with a hint of warm tint, so the
-  // flock reads as dark shapes against the red-graded video.
-  vec3 col = vec3(0.018, 0.006, 0.010);
-  col += vec3(0.05, 0.0, 0.0) * uRed * (0.5 + 0.5 * vWing);
+  // Cel-shaded: flat black with one hard cool highlight band and a thin red
+  // rim line, like a backlit anime crow.
+  vec3 N = normalize(vN);
+  if (!gl_FrontFacing) N = -N;
+  vec3 V = normalize(vV);
+  vec3 L = normalize(vec3(0.3, 0.7, 0.6));
+  float key = dot(N, L);
+  float rim = 1.0 - max(dot(N, V), 0.0);
+  vec3 col = vec3(0.016, 0.006, 0.012);
+  col += step(0.55, key) * vec3(0.09, 0.07, 0.16);
+  col += step(0.9, rim) * vec3(0.55, 0.03, 0.03) * (0.35 + 0.65 * uRed);
   gl_FragColor = vec4(col, 1.0);
 }`;
 

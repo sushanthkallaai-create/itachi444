@@ -11,10 +11,18 @@ An original effect. Not affiliated with any film, anime or game.
 - **Flat black crow silhouettes**, smaller and far more numerous (up to 700 on HIGH), instead of lit 3D birds.
 - **Hand seal trigger**: hold index + middle fingers up (ring and pinky curled) for about half a second to transform;
   seal again to bring the crows back (or wait 5 s in the swarm and they return on their own).
-  Toggle with HAND SEAL: ON/OFF. Detection is `is_two_finger_seal()` in `app.py` (tune the 1.25 / 1.12 ratios if it is too strict).
+  Toggle with HAND SEAL: ON/OFF. Detection is `is_two_finger_seal()` in `app.py` (finger "extended" threshold is the 1.2 ratio).
+  The GESTURE readout shows what the camera sees: `NO HAND`, `HAND UUDD` (U = finger up, D = down, order index,
+  middle, ring, pinky) or `SEAL`. You need `UUDD` with the two fingers together. Hold it for about half a second,
+  then lower your hand: the next seal only fires after a release, and the crows come back only after at least
+  1.5 s in the swarm.
 - **CAPTURE EMPTY ROOM**: press it, step out of frame for the 3 s countdown, and that frame becomes the background
   the body dissolves into. Press again to go back to automatic learning.
 - **Brighter red grade** and a faster dissolve (about 4.5 s instead of 9 s).
+- **Anime pass (v3)**: three-tomoe Sharingan that spins on your eyes, manga speed lines and a partial impact-frame
+  inversion at the burst, a black ink contour around you, a Tsukuyomi black moon, cinematic letterbox bars, a kanji title
+  card (烏分身 / KARASU BUNSHIN), cel-shaded crows with a hard highlight and thin red rim, and a posterize filter on the
+  video (toggle: ANIME LOOK). All 2D effects live in `static/js/anime.js`.
 - Not possible in a browser: the virtual camera from the original desktop app (needs `pyvirtualcam` in a local Python app).
 
 ## How it works

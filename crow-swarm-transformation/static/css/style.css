@@ -78,3 +78,6 @@ button.subtle { color: var(--mute); }
   .bottom { grid-template-columns: 1fr; }
   button { flex: 1 1 46%; padding: 12px 8px; }
 }
+
+/* Cel-shaded video: posterize + soften, only while the red-eye mode is active. */
+#scene2d.anime { filter: url(#animeLook); }

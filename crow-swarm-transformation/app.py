@@ -64,8 +64,8 @@ def _get_hands():
                     static_image_mode=False,
                     max_num_hands=2,
                     model_complexity=complexity,
-                    min_detection_confidence=0.6,
-                    min_tracking_confidence=0.5,
+                    min_detection_confidence=0.4,
+                    min_tracking_confidence=0.4,
                 )
                 break
             except Exception as exc:  # noqa: BLE001
@@ -79,24 +79,26 @@ def _dist(a, b):
     return ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5
 
 
-def is_two_finger_seal(lm):
-    """Index + middle extended and together, ring + pinky curled.
+def finger_states(lm):
+    """Return (index, middle, ring, pinky) as True when extended.
 
     Orientation independent: a finger counts as extended when its tip is much
-    farther from the wrist than its PIP joint, curled when it is not.
+    farther from the wrist than its PIP joint.
     """
     wrist = lm[0]
-    palm = _dist(wrist, lm[9]) or 1e-6
 
     def ratio(tip, pip):
         return _dist(lm[tip], wrist) / (_dist(lm[pip], wrist) or 1e-6)
 
-    index_up = ratio(8, 6) > 1.25
-    middle_up = ratio(12, 10) > 1.25
-    ring_curled = ratio(16, 14) < 1.12
-    pinky_curled = ratio(20, 18) < 1.12
-    together = _dist(lm[8], lm[12]) < 0.6 * palm
-    return bool(index_up and middle_up and ring_curled and pinky_curled and together)
+    return (ratio(8, 6) > 1.2, ratio(12, 10) > 1.2, ratio(16, 14) > 1.2, ratio(20, 18) > 1.2)
+
+
+def is_two_finger_seal(lm):
+    """Index + middle extended and together, ring + pinky curled."""
+    idx, mid, ring, pinky = finger_states(lm)
+    palm = _dist(lm[0], lm[9]) or 1e-6
+    together = _dist(lm[8], lm[12]) < 0.75 * palm
+    return bool(idx and mid and not ring and not pinky and together)
 
 
 @app.get("/")
@@ -161,9 +163,12 @@ def process():
 
     seal = False
     hands_seen = 0
+    fingers = ""
     if hand_res is not None and hand_res.multi_hand_landmarks:
         hands_seen = len(hand_res.multi_hand_landmarks)
         seal = any(is_two_finger_seal(h.landmark) for h in hand_res.multi_hand_landmarks)
+        # Finger pattern of the first hand, e.g. "UUDD" = index+middle up, ring+pinky down.
+        fingers = "".join("U" if f else "D" for f in finger_states(hand_res.multi_hand_landmarks[0].landmark))
 
     ok, png = cv2.imencode(
         ".png", (alpha * 255).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 1]
@@ -179,6 +184,8 @@ def process():
         "eyes": eyes,
         "seal": seal,
         "hands": hands_seen,
+        "fingers": fingers,
+        "handsOk": (not want_hands) or (hands_model is not None),
         "ms": round((time.perf_counter() - t0) * 1000, 1),
     }
     resp = Response(png.tobytes(), mimetype="image/png")

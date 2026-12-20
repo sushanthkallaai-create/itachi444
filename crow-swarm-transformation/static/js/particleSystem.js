@@ -32,11 +32,9 @@ void main() {
   float halfWidth = pow(max(sin(3.14159 * pow(y, 0.75)), 0.0), 0.8);
   float ax = abs(x);
   if (ax > halfWidth) discard;
-  float barbs = 0.5 + 0.5 * sin((y * 46.0) - ax * 14.0);
-  float spine = smoothstep(0.12, 0.0, ax);
-  vec3 dark = vec3(0.015, 0.016, 0.026) + vec3(0.05, 0.06, 0.1) * barbs * 0.6 + vec3(0.12, 0.02, 0.02) * spine;
+  vec3 dark = vec3(0.012, 0.004, 0.010) + vec3(0.07, 0.0, 0.0) * smoothstep(0.1, 0.0, ax);
   vec3 col = mix(vColor.rgb, dark, smoothstep(0.0, 0.3, vColor.a));
-  float edge = smoothstep(halfWidth, halfWidth * 0.7, ax);
+  float edge = smoothstep(halfWidth, halfWidth * 0.9, ax);
   gl_FragColor = vec4(col, vAlpha * edge);
 }`;
 
